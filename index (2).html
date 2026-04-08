@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<meta name="theme-color" content="#be185d"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="Dr. Noor Physio"/>
+<title>Dr. Noor E Hira Physio Care</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{rose:{50:'#fff1f2',100:'#ffe4e6',200:'#fecdd3',300:'#fda4af',400:'#fb7185',500:'#f43f5e',600:'#e11d48',700:'#be185d',800:'#9f1239',900:'#881337'}}}}};
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Inter',sans-serif;background:#fdf2f8;margin:0;padding:0;min-height:100vh}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:#fce7f3}
+::-webkit-scrollbar-thumb{background:#f9a8d4;border-radius:4px}
+.app{max-width:430px;margin:0 auto;background:#fff;min-height:100vh;position:relative;box-shadow:0 0 40px rgba(190,24,93,.1)}
+.nav-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#fff;border-top:1px solid #fce7f3;z-index:100;padding-bottom:env(safe-area-inset-bottom,0px)}
+.content{padding-bottom:80px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;overflow-y:auto;align-items:flex-start;justify-content:center;padding:16px 12px}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:20px;width:100%;max-width:400px;padding:20px;margin-top:16px;max-height:90vh;overflow-y:auto}
+.gh{background:linear-gradient(135deg,#be185d,#e11d48,#fb7185)}
+.card{background:#fff;border:1px solid #fce7f3;border-radius:16px;padding:14px;box-shadow:0 2px 12px rgba(190,24,93,.06)}
+.inp{width:100%;padding:10px 13px;border:1.5px solid #fce7f3;border-radius:10px;font-size:13px;font-family:'Inter',sans-serif;color:#1f2937;background:#fdf9ff;outline:none;transition:border-color .2s}
+.inp:focus{border-color:#f9a8d4;background:#fff}
+.lbl{font-size:10px;font-weight:700;color:#9d174d;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;display:block}
+.btn-p{background:linear-gradient(135deg,#be185d,#e11d48);color:#fff;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;width:100%;font-family:'Inter',sans-serif}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:14px;font-size:11px;font-weight:600}
+.progress-bar{height:6px;background:#fce7f3;border-radius:20px;overflow:hidden}
+.progress-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#be185d,#fb7185);transition:width .4s}
+.fade-in{animation:fi .25s ease}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.tgl{width:44px;height:24px;border-radius:12px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.tgl-k{width:20px;height:20px;background:#fff;border-radius:50%;position:absolute;top:2px;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback}=React;
+
+// ─── FIREBASE CONFIG ───────────────────────────────────
+// TODO: Replace with your own Firebase project config
+const FB_CONFIG={
+  apiKey:"AIzaSyPLACEHOLDER_REPLACE_THIS_KEY",
+  authDomain:"your-project.firebaseapp.com",
+  projectId:"your-project-id",
+  storageBucket:"your-project.appspot.com",
+  messagingSenderId:"000000000000",
+  appId:"1:000000000000:web:000000000000"
+};
+let fbApp,fbAuth,fbDB;
+try{fbApp=firebase.initializeApp(FB_CONFIG);fbAuth=firebase.auth();fbDB=firebase.firestore();}catch(e){console.error(e);}
+
+// ─── ICONS ─────────────────────────────────────────────
+const I=({n,s=18,c='currentColor',cls=''})=>{
+const m={
+home:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>,
+users:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+dollar:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
+pill:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/></svg>,
+plus:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+edit:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+trash:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>,
+x:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+check:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg>,
+calendar:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+search:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+logout:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16,17 21,12 16,7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+trending:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><polyline points="23,6 13.5,15.5 8.5,10.5 1,18"/><polyline points="17,6 23,6 23,12"/></svg>,
+wa:<svg width={s} height={s} fill={c} viewBox="0 0 24 24" className={cls}><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>,
+activity:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/></svg>,
+repeat:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><polyline points="17,1 21,5 17,9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7,23 3,19 7,15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>,
+info:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>,
+briefcase:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>,
+car:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v9a2 2 0 0 1-2 2h-2"/><circle cx="9" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>,
+clipboard:<svg width={s} height={s} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>,
+};
+return m[n]||<span>{n}</span>;
+};
+
+// ─── TOAST ────────────────────────────────────────────
+const Toast=({msg,type,onClose})=>{
+useEffect(()=>{const t=setTimeout(onClose,3000);return()=>clearTimeout(t);},[]);
+const bg=type==='error'?'bg-red-500':type==='warn'?'bg-amber-500':'bg-green-500';
+return <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-[400] ${bg} text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-sm font-semibold fade-in`} style={{maxWidth:'340px'}}><I n={type==='error'?'x':'check'} s={15} c="white"/>{msg}</div>;
+};
+
+// ─── CONFIRM ──────────────────────────────────────────
+const Confirm=({msg,onYes,onNo})=>(
+<div className="modal-bg open" style={{zIndex:350}}>
+<div className="modal" style={{marginTop:'25vh',maxHeight:'auto'}}>
+<p className="text-gray-700 text-sm text-center font-medium mb-5">{msg}</p>
+<div className="flex gap-3"><button onClick={onNo} className="flex-1 py-3 rounded-xl border-2 border-rose-200 text-rose-700 font-semibold text-sm">Cancel</button><button onClick={onYes} className="flex-1 py-3 rounded-xl bg-red-500 text-white font-semibold text-sm">Delete</button></div>
+</div>
+</div>
+);
+
+// ─── TOGGLE ───────────────────────────────────────────
+const Toggle=({on,onChange})=>(
+<div className="tgl" style={{background:on?'#be185d':'#d1d5db'}} onClick={()=>onChange(!on)}>
+<div className="tgl-k" style={{left:on?'22px':'2px'}}/>
+</div>
+);
+
+// ─── MONTH SELECTOR ───────────────────────────────────
+const MonthSel=({val,onChange})=>{
+const now=new Date();
+const opts=Array.from({length:12},(_,i)=>{
+const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+const v=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+return{v,l:d.toLocaleString('default',{month:'short',year:'numeric'})};
+});
+return <select className="inp text-sm py-2" style={{background:'#fdf2f8',border:'1.5px solid #fecdd3',color:'#9d174d',fontWeight:'600'}} value={val} onChange={e=>onChange(e.target.value)}>{opts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>;
+};
+
+// ─── WEEKLY CHART ─────────────────────────────────────
+const WeeklyChart=({pts,exps})=>{
+const ref=useRef();const chart=useRef();
+useEffect(()=>{
+if(!ref.current)return;
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const inc=new Array(7).fill(0);const exp=new Array(7).fill(0);
+pts.forEach(p=>{if(!p.date)return;const d=(new Date(p.date).getDay()+6)%7;inc[d]+=(p.amountPaid||p.fee||0);});
+exps.forEach(e=>{if(!e.date)return;const d=(new Date(e.date).getDay()+6)%7;exp[d]+=(e.amount||0);});
+if(chart.current)chart.current.destroy();
+chart.current=new Chart(ref.current,{type:'bar',data:{labels:days,datasets:[
+{label:'Income',data:inc,backgroundColor:'rgba(190,24,93,0.8)',borderRadius:6,borderSkipped:false},
+{label:'Expense',data:exp,backgroundColor:'rgba(251,113,133,0.45)',borderRadius:6,borderSkipped:false}
+]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'top',labels:{font:{size:10,family:'Inter'},color:'#9d174d',boxWidth:10,padding:10}}},scales:{x:{grid:{display:false},ticks:{font:{size:10,family:'Inter'},color:'#9ca3af'}},y:{grid:{color:'#fce7f3'},ticks:{font:{size:9,family:'Inter'},color:'#9ca3af',callback:v=>'Rs.'+(v>=1000?(v/1000).toFixed(1)+'k':v)}}}}});
+return()=>{if(chart.current)chart.current.destroy();};
+},[pts,exps]);
+return <canvas ref={ref} style={{height:'160px'}}/>;
+};
+
+// ─── LOGIN ────────────────────────────────────────────
+const Login=()=>{
+const [loading,setLoading]=useState(false);
+const [err,setErr]=useState('');
+const go=async()=>{
+setLoading(true);setErr('');
+try{const p=new firebase.auth.GoogleAuthProvider();await fbAuth.signInWithPopup(p);}
+catch(e){setErr(e.message);setLoading(false);}
+};
+return(
+<div className="app flex flex-col min-h-screen">
+<div className="gh flex-1 flex flex-col items-center justify-center p-8 text-white" style={{minHeight:'45vh'}}>
+<div className="text-6xl mb-4">🌸</div>
+<h1 className="text-2xl font-bold text-center">Dr. Noor E Hira</h1>
+<p className="text-pink-100 text-sm mt-1 font-medium">Physio Care</p>
+<p className="text-pink-200 text-xs mt-1 opacity-80">Clinic Management System</p>
+</div>
+<div className="flex-1 px-6 py-8 flex flex-col justify-center" style={{background:'#fff',borderRadius:'32px 32px 0 0',marginTop:'-28px'}}>
+<h2 className="text-xl font-bold text-gray-800 mb-1">Welcome Back 👋</h2>
+<p className="text-gray-400 text-sm mb-7">Sign in to manage your clinic</p>
+{err&&<div className="text-red-600 text-xs bg-red-50 rounded-xl p-3 mb-4">{err}</div>}
+<button onClick={go} disabled={loading} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:'12px',width:'100%',padding:'13px',border:'1.5px solid #e5e7eb',borderRadius:'12px',background:'#fff',cursor:'pointer',fontSize:'14px',fontWeight:'600',color:'#374151',fontFamily:'Inter,sans-serif'}}>
+<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+{loading?'Signing in...':'Continue with Google'}
+</button>
+<p className="text-center text-xs text-gray-400 mt-5">Data securely stored in Firebase 🔒</p>
+</div>
+</div>
+);
+};
+
+// ─── DASHBOARD ────────────────────────────────────────
+const Dashboard=({user,patients,homeVisits,expenses,medicines,onLogout})=>{
+const [month,setMonth]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;});
+const allPt=[...patients,...homeVisits].filter(p=>p.date?.startsWith(month));
+const filtExp=expenses.filter(e=>e.date?.startsWith(month));
+const totalInc=allPt.reduce((s,p)=>s+(p.amountPaid||p.fee||0),0);
+const totalPend=allPt.reduce((s,p)=>s+(p.feeType!=='Free'?Math.max(0,(p.totalCharges||p.fee||0)-(p.amountPaid||p.fee||0)):0),0);
+const totalExp=filtExp.reduce((s,e)=>s+(e.amount||0),0);
+const net=totalInc-totalExp;
+const activePt=[...patients,...homeVisits].filter(p=>p.isActive!==false).length;
+const hr=new Date().getHours();
+const greet=hr<12?'Good Morning ☀️':hr<17?'Good Afternoon 🌤️':'Good Evening 🌙';
+return(
+<div className="content fade-in">
+<div className="gh px-5 pt-12 pb-16">
+<div className="flex items-center justify-between mb-4">
+<div><p className="text-pink-200 text-xs font-medium">{greet}</p><h2 className="text-white font-bold text-lg">{user?.displayName?.split(' ')[0]||'Doctor'}</h2></div>
+<div className="flex items-center gap-2">
+<img src={user?.photoURL||`https://ui-avatars.com/api/?name=Dr+Noor&background=be185d&color=fff`} alt="" className="w-9 h-9 rounded-full border-2 border-white/40"/>
+<button onClick={onLogout} className="w-9 h-9 rounded-full flex items-center justify-center" style={{background:'rgba(255,255,255,0.2)'}}><I n="logout" s={15} c="white"/></button>
+</div>
+</div>
+<div className="rounded-2xl p-4" style={{background:'rgba(255,255,255,0.15)'}}>
+<div className="flex items-center justify-between mb-1">
+<span className="text-pink-100 text-xs font-medium">Net {net>=0?'Profit':'Loss'}</span>
+<span className={`text-xs font-bold px-2 py-0.5 rounded-full ${net>=0?'bg-green-400/30 text-green-100':'bg-red-400/30 text-red-100'}`}>{net>=0?'▲ Profit':'▼ Loss'}</span>
+</div>
+<div className="text-white text-3xl font-bold">Rs.{Math.abs(net).toLocaleString()}</div>
+<div className="flex gap-5 mt-2">
+<div><div className="text-pink-200 text-xs">Income</div><div className="text-white text-sm font-bold">Rs.{totalInc.toLocaleString()}</div></div>
+<div><div className="text-pink-200 text-xs">Expense</div><div className="text-red-200 text-sm font-bold">Rs.{totalExp.toLocaleString()}</div></div>
+<div><div className="text-pink-200 text-xs">Pending</div><div className="text-yellow-200 text-sm font-bold">Rs.{Math.max(0,totalPend).toLocaleString()}</div></div>
+</div>
+</div>
+</div>
+<div className="px-4 -mt-10">
+<div className="card mb-4 p-3"><MonthSel val={month} onChange={setMonth}/></div>
+<div className="grid grid-cols-2 gap-3 mb-4">
+{[{l:'Total Patients',v:allPt.length,i:'users',c:'#be185d'},{l:'Active Patients',v:activePt,i:'activity',c:'#16a34a'},{l:'Session Patients',v:[...patients,...homeVisits].filter(p=>p.feeType==='Package'||p.totalSessions>0).length,i:'repeat',c:'#7c3aed'},{l:'Medicines',v:medicines.length,i:'pill',c:'#0891b2'}].map(s=>(
+<div key={s.l} className="card text-center">
+<div className="flex items-center justify-center w-9 h-9 rounded-xl mx-auto mb-2" style={{background:`${s.c}18`}}><I n={s.i} s={18} c={s.c}/></div>
+<div className="text-2xl font-bold text-gray-800">{s.v}</div>
+<div className="text-xs text-gray-500 mt-0.5">{s.l}</div>
+</div>
+))}
+</div>
+<div className="card mb-4">
+<div className="flex items-center gap-2 text-sm font-bold text-rose-800 mb-3"><I n="trending" s={15} c="#be185d"/>Weekly Overview</div>
+<WeeklyChart pts={allPt} exps={filtExp}/>
+</div>
+{allPt.length>0&&<div className="card mb-4">
+<div className="flex items-center gap-2 text-sm font-bold text-rose-800 mb-3"><I n="users" s={15} c="#be185d"/>Recent Patients</div>
+{allPt.slice(0,4).map(p=>{
+const paid=p.amountPaid||p.fee||0;const total=p.totalCharges||p.fee||0;const pend=Math.max(0,total-paid);
+return(<div key={p.id} className="flex items-center gap-3 py-2 border-b border-rose-50 last:border-0">
+<div className="w-9 h-9 rounded-full gh flex items-center justify-center text-white text-sm font-bold flex-shrink-0">{p.name?.charAt(0)?.toUpperCase()}</div>
+<div className="flex-1 min-w-0"><div className="text-sm font-semibold text-gray-800 truncate">{p.name}</div><div className="text-xs text-gray-400">{p.date} · {p.visitType||'Clinic'}</div></div>
+<span className={`chip ${p.feeType==='Free'?'bg-gray-100 text-gray-500':pend>0?'bg-yellow-100 text-yellow-700':'bg-green-100 text-green-700'}`}>{p.feeType==='Free'?'Free':pend>0?'Pending':'Paid'}</span>
+</div>);
+})}
+</div>}
+{filtExp.length>0&&<div className="card mb-4">
+<div className="flex items-center gap-2 text-sm font-bold text-rose-800 mb-3"><I n="dollar" s={15} c="#be185d"/>Expense Breakdown</div>
+{['Clinic','Home','Petrol','Other'].map(cat=>{
+const amt=filtExp.filter(e=>e.category===cat).reduce((s,e)=>s+e.amount,0);
+if(!amt)return null;
+const pct=totalExp>0?Math.round(amt/totalExp*100):0;
+return(<div key={cat} className="mb-3"><div className="flex justify-between text-xs mb-1"><span className="font-medium text-gray-600">{cat}</span><span className="font-bold text-rose-700">Rs.{amt.toLocaleString()} ({pct}%)</span></div><div className="progress-bar"><div className="progress-fill" style={{width:`${pct}%`}}/></div></div>);
+})}
+</div>}
+</div>
+</div>
+);
+};
+
+// ─── PATIENT FORM ─────────────────────────────────────
+const PtForm=({init,meds,onSave,onClose})=>{
+const def={name:'',phone:'',address:'',visitType:'Clinic',feeType:'Paid',fee:0,totalCharges:0,amountPaid:0,totalSessions:0,completedSessions:0,diagnosis:'',recommendedMeds:[],notes:'',date:new Date().toISOString().split('T')[0],isActive:true,attendanceLog:[]};
+const [f,setF]=useState(init||def);
+const [ms,setMs]=useState('');
+const set=(k,v)=>setF(p=>({...p,[k]:v}));
+const filtMeds=meds.filter(m=>m.name?.toLowerCase().includes(ms.toLowerCase()));
+const togMed=nm=>{const cur=f.recommendedMeds||[];set('recommendedMeds',cur.includes(nm)?cur.filter(x=>x!==nm):[...cur,nm]);};
+const pend=Math.max(0,(f.totalCharges||f.fee||0)-(f.amountPaid||0));
+return(
+<div className="modal-bg open">
+<div className="modal">
+<div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold text-gray-800">{init?.id?'✏️ Edit Patient':'➕ New Patient'}</h3><button onClick={onClose} className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center"><I n="x" s={15} c="#be185d"/></button></div>
+<div className="space-y-3">
+<div><label className="lbl">Patient Name *</label><input className="inp" value={f.name} onChange={e=>set('name',e.target.value)} placeholder="Full name"/></div>
+<div className="grid grid-cols-2 gap-2"><div><label className="lbl">Phone</label><input className="inp" value={f.phone} onChange={e=>set('phone',e.target.value)} placeholder="03xx-xxxxxxx"/></div><div><label className="lbl">Date *</label><input type="date" className="inp" value={f.date} onChange={e=>set('date',e.target.value)}/></div></div>
+<div><label className="lbl">Address</label><input className="inp" value={f.address} onChange={e=>set('address',e.target.value)} placeholder="Area / Mohalla"/></div>
+<div><label className="lbl">Visit Type</label>
+<div className="grid grid-cols-2 gap-2">{['Clinic','Home Visit'].map(t=><button key={t} type="button" onClick={()=>set('visitType',t)} className={`py-2.5 rounded-xl text-xs font-semibold border-2 transition-all ${f.visitType===t?'border-rose-600 bg-rose-50 text-rose-700':'border-rose-100 text-gray-400'}`}>{t==='Clinic'?'🏥 Clinic':'🏠 Home Visit'}</button>)}</div>
+</div>
+<div><label className="lbl">Fee Type</label>
+<div className="grid grid-cols-3 gap-2">{['Paid','Free','Package'].map(t=><button key={t} type="button" onClick={()=>set('feeType',t)} className={`py-2.5 rounded-xl text-xs font-semibold border-2 transition-all ${f.feeType===t?'border-rose-600 bg-rose-50 text-rose-700':'border-rose-100 text-gray-400'}`}>{t==='Package'?'📦 Pkg':t==='Free'?'🤝 Free':'💰 Paid'}</button>)}</div>
+</div>
+{f.feeType!=='Free'&&<div className="grid grid-cols-2 gap-2"><div><label className="lbl">Total Charges</label><input type="number" className="inp" value={f.totalCharges||''} onChange={e=>set('totalCharges',+e.target.value)} placeholder="Rs."/></div><div><label className="lbl">Amount Paid</label><input type="number" className="inp" value={f.amountPaid||''} onChange={e=>set('amountPaid',+e.target.value)} placeholder="Rs."/></div></div>}
+{f.feeType!=='Free'&&pend>0&&<div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-700 font-semibold">⏳ Pending: Rs.{pend.toLocaleString()}</div>}
+{(f.feeType==='Package'||f.totalSessions>0)&&<div className="grid grid-cols-2 gap-2"><div><label className="lbl">Total Sessions</label><input type="number" className="inp" value={f.totalSessions||''} onChange={e=>set('totalSessions',+e.target.value)} placeholder="e.g. 12"/></div><div><label className="lbl">Completed</label><input type="number" className="inp" value={f.completedSessions||''} onChange={e=>set('completedSessions',+e.target.value)} placeholder="0"/></div></div>}
+{f.feeType==='Package'&&f.totalSessions>0&&<div><div className="flex justify-between text-xs mb-1"><span className="text-purple-600 font-medium">Progress</span><span className="text-gray-400">{f.completedSessions||0}/{f.totalSessions}</span></div><div className="progress-bar"><div className="progress-fill" style={{width:`${f.totalSessions?((f.completedSessions||0)/f.totalSessions*100):0}%`,background:'linear-gradient(90deg,#7c3aed,#a78bfa)'}}/></div></div>}
+<div><label className="lbl">Diagnosis</label><textarea className="inp" rows={2} value={f.diagnosis} onChange={e=>set('diagnosis',e.target.value)} placeholder="Condition, diagnosis..."/></div>
+<div>
+<label className="lbl">Recommended Medicines</label>
+{f.recommendedMeds?.length>0&&<div className="flex flex-wrap gap-1 mb-2">{f.recommendedMeds.map(m=><span key={m} onClick={()=>togMed(m)} className="chip bg-rose-100 text-rose-700 cursor-pointer text-xs">{m} ✕</span>)}</div>}
+<input className="inp mb-1.5" value={ms} onChange={e=>setMs(e.target.value)} placeholder="Search & add medicines..."/>
+{ms&&filtMeds.slice(0,4).map(m=><div key={m.id} onClick={()=>{togMed(m.name);setMs('');}} className={`px-3 py-2 rounded-lg text-xs cursor-pointer mb-1 ${f.recommendedMeds?.includes(m.name)?'bg-rose-100 text-rose-700':'bg-gray-50 text-gray-600'}`}><span className="font-semibold">{m.name}</span> — {m.company||'—'}</div>}
+{ms&&filtMeds.length===0&&<div className="text-xs text-gray-400 px-2 py-1">Not found. Add from Medicine tab.</div>}
+</div>
+<div><label className="lbl">Notes</label><textarea className="inp" rows={2} value={f.notes} onChange={e=>set('notes',e.target.value)} placeholder="Additional notes..."/></div>
+</div>
+<div className="flex gap-3 mt-4"><button onClick={onClose} className="flex-1 py-3 rounded-xl border-2 border-rose-200 text-rose-700 font-semibold text-sm">Cancel</button><button onClick={()=>onSave(f)} className="flex-1 btn-p">Save</button></div>
+</div>
+</div>
+);
+};
+
+// ─── ATTENDANCE MODAL ─────────────────────────────────
+const AttModal=({pt,onSave,onClose})=>{
+const log=pt.attendanceLog||[];
+const today=new Date().toISOString().split('T')[0];
+const todayE=log.find(e=>e.date===today);
+const mark=st=>{const nl=log.filter(e=>e.date!==today);nl.push({date:today,status:st});const comp=nl.filter(e=>e.status==='present').length;onSave({...pt,attendanceLog:nl,completedSessions:comp});};
+const recent=[...log].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
+const pct=pt.totalSessions?Math.round((pt.completedSessions||0)/pt.totalSessions*100):0;
+return(
+<div className="modal-bg open"><div className="modal">
+<div className="flex items-center justify-between mb-4"><h3 className="text-sm font-bold text-gray-800">Attendance — {pt.name}</h3><button onClick={onClose} className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center"><I n="x" s={15} c="#be185d"/></button></div>
+<div className="bg-rose-50 rounded-xl p-4 mb-4">
+<div className="flex justify-between mb-2"><div><div className="text-xs text-rose-500 font-medium">Sessions</div><div className="text-2xl font-bold text-rose-700">{pt.completedSessions||0}<span className="text-sm font-normal text-rose-400">/{pt.totalSessions||0}</span></div></div><div className="text-right"><div className="text-xs text-rose-500 font-medium">Today</div><div className={`text-sm font-bold ${todayE?.status==='present'?'text-green-600':todayE?.status==='absent'?'text-red-600':'text-gray-400'}`}>{todayE?.status==='present'?'✅ Present':todayE?.status==='absent'?'❌ Absent':'Not Marked'}</div></div></div>
+<div className="progress-bar"><div className="progress-fill" style={{width:`${pct}%`}}/></div>
+</div>
+<div className="grid grid-cols-2 gap-3 mb-4">
+<button onClick={()=>mark('present')} className={`py-3 rounded-xl font-semibold text-sm border-2 ${todayE?.status==='present'?'border-green-500 bg-green-50 text-green-700':'border-gray-200 text-gray-500'}`}>✅ Present</button>
+<button onClick={()=>mark('absent')} className={`py-3 rounded-xl font-semibold text-sm border-2 ${todayE?.status==='absent'?'border-red-400 bg-red-50 text-red-600':'border-gray-200 text-gray-500'}`}>❌ Absent</button>
+</div>
+{recent.length>0&&<div><div className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Recent Log</div>{recent.map(e=><div key={e.date} className="flex items-center justify-between py-2 border-b border-rose-50 last:border-0"><span className="text-sm text-gray-600">{e.date}</span><span className={`chip ${e.status==='present'?'bg-green-100 text-green-700':'bg-red-100 text-red-700'}`}>{e.status==='present'?'Present':'Absent'}</span></div>)}</div>}
+</div></div>
+);
+};
+
+// ─── PATIENTS PAGE ────────────────────────────────────
+const PatientsPage=({patients,homeVisits,medicines,onAdd,onUpdate,onDelete,showToast})=>{
+const [filt,setFilt]=useState('All');
+const [search,setSearch]=useState('');
+const [month,setMonth]=useState('');
+const [showForm,setShowForm]=useState(false);
+const [edit,setEdit]=useState(null);
+const [conf,setConf]=useState(null);
+const [att,setAtt]=useState(null);
+const allPt=[...patients,...homeVisits];
+const filtered=allPt.filter(p=>{
+const ms=!search||p.name?.toLowerCase().includes(search.toLowerCase());
+const mm=!month||p.date?.startsWith(month);
+const mf=filt==='All'||(filt==='Active'&&p.isActive!==false)||(filt==='Inactive'&&p.isActive===false)||(filt==='Session'&&(p.feeType==='Package'||p.totalSessions>0))||(filt==='Pending'&&p.feeType!=='Free'&&(p.amountPaid||0)<(p.totalCharges||p.fee||0))||(filt==='Clinic'&&(p.visitType==='Clinic'||!p.visitType))||(filt==='Home'&&p.visitType==='Home Visit');
+return ms&&mm&&mf;
+}).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const getCol=p=>p.visitType==='Home Visit'?'homeVisits':'patients';
+const save=async f=>{
+if(!f.name){showToast('Name required','error');return;}
+if(f.id){await onUpdate(getCol(f),f.id,f);showToast('Patient updated ✓');}
+else{await onAdd(getCol(f),f);showToast('Patient saved ✓');}
+setShowForm(false);setEdit(null);
+};
+const share=p=>{
+const pend=Math.max(0,(p.totalCharges||p.fee||0)-(p.amountPaid||0));
+const sess=p.totalSessions?`\n🔄 Sessions: ${p.completedSessions||0}/${p.totalSessions}`:'';
+const msg=`🌸 *Dr. Noor E Hira Physio Care*\n\n👤 *Patient:* ${p.name}\n📅 *Date:* ${p.date}\n🏥 *Visit:* ${p.visitType||'Clinic'}${sess}\n💊 *Diagnosis:* ${p.diagnosis||'—'}\n💰 *Charges:* Rs.${(p.totalCharges||p.fee||0).toLocaleString()}\n✅ *Paid:* Rs.${(p.amountPaid||p.fee||0).toLocaleString()}${pend?`\n⏳ *Pending:* Rs.${pend.toLocaleString()}`:''}${p.recommendedMeds?.length?'\n💊 *Medicines:* '+p.recommendedMeds.join(', '):''}\n\n_Get well soon! 🌸_`;
+window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');
+};
+return(
+<div className="content fade-in px-4 pt-4">
+<div className="flex gap-2 mb-3">
+<div className="flex-1 relative"><I n="search" s={15} c="#9d174d" cls="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/><input className="inp pl-9" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search patient..."/></div>
+<button onClick={()=>{setEdit(null);setShowForm(true);}} className="w-11 h-11 rounded-xl gh flex items-center justify-center flex-shrink-0"><I n="plus" s={20} c="white"/></button>
+</div>
+<div className="mb-3"><MonthSel val={month} onChange={setMonth}/></div>
+<div className="flex gap-1.5 overflow-x-auto pb-1 mb-3" style={{scrollbarWidth:'none'}}>
+{['All','Active','Inactive','Session','Pending','Clinic','Home'].map(f=><button key={f} onClick={()=>setFilt(f)} className={`flex-none px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${filt===f?'bg-rose-700 text-white border-rose-700':'bg-white text-gray-500 border-rose-100'}`}>{f}</button>)}
+</div>
+<div className="text-xs text-rose-400 font-medium mb-3">{filtered.length} record{filtered.length!==1?'s':''}</div>
+{filtered.length===0?<div className="text-center py-12"><div className="text-4xl mb-3">🌸</div><div className="text-gray-400 text-sm">No patients found</div></div>:
+filtered.map(p=>{
+const total=p.totalCharges||p.fee||0;const paid=p.amountPaid||(p.feeType==='Free'?0:p.fee)||0;
+const pend=Math.max(0,total-paid);const sessP=p.totalSessions?Math.round((p.completedSessions||0)/p.totalSessions*100):0;
+const active=p.isActive!==false;
+return(<div key={p.id} className={`card mb-3 ${!active?'opacity-60':''}`}>
+<div className="flex gap-3">
+<div className="w-10 h-10 rounded-full gh flex items-center justify-center text-white font-bold text-sm flex-shrink-0">{p.name?.charAt(0)?.toUpperCase()||'?'}</div>
+<div className="flex-1 min-w-0">
+<div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+<span className="font-bold text-gray-800 text-sm">{p.name}</span>
+<span className={`chip text-xs ${active?'bg-green-100 text-green-700':'bg-red-100 text-red-700'}`}>{active?'Active':'Off'}</span>
+<span className={`chip text-xs ${p.visitType==='Home Visit'?'bg-blue-100 text-blue-700':'bg-rose-100 text-rose-700'}`}>{p.visitType||'Clinic'}</span>
+</div>
+<div className="text-xs text-gray-400 mb-1">{p.date}{p.phone&&` · ${p.phone}`}</div>
+{p.address&&<div className="text-xs text-gray-400 mb-1">📍 {p.address}</div>}
+{p.diagnosis&&<div className="text-xs text-gray-500 mb-1 line-clamp-1">🔍 {p.diagnosis}</div>}
+{p.totalSessions>0&&<div className="mb-2"><div className="flex justify-between text-xs mb-1"><span className="text-purple-600 font-medium">Sessions: {p.completedSessions||0}/{p.totalSessions}</span><span className="text-gray-400">{sessP}%</span></div><div className="progress-bar"><div className="progress-fill" style={{width:`${sessP}%`,background:'linear-gradient(90deg,#7c3aed,#a78bfa)'}}/></div></div>}
+{p.feeType!=='Free'&&<div className="flex gap-3 text-xs mb-1">{paid>0&&<span className="text-green-600 font-semibold">✅ Rs.{paid.toLocaleString()}</span>}{pend>0&&<span className="text-amber-600 font-semibold">⏳ Rs.{pend.toLocaleString()}</span>}{pend===0&&paid>0&&<span className="text-green-600 font-semibold text-xs">✓ Fully Paid</span>}</div>}
+{p.feeType==='Free'&&<span className="chip bg-gray-100 text-gray-500 text-xs mb-1">Free Visit</span>}
+{p.recommendedMeds?.length>0&&<div className="flex flex-wrap gap-1">{p.recommendedMeds.map(m=><span key={m} className="chip bg-purple-100 text-purple-600 text-xs">💊 {m}</span>)}</div>}
+</div>
+</div>
+<div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-rose-50">
+<Toggle on={active} onChange={v=>onUpdate(getCol(p),p.id,{...p,isActive:v})}/>
+<span className="text-xs text-gray-400 flex-1">{active?'Active':'Visits Off'}</span>
+{p.totalSessions>0&&<button onClick={()=>setAtt(p)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-50 text-purple-700 text-xs font-semibold"><I n="calendar" s={11} c="#7c3aed"/>Log</button>}
+<button onClick={()=>share(p)} className="w-8 h-8 rounded-lg bg-green-50 flex items-center justify-center"><I n="wa" s={15} c="#16a34a"/></button>
+<button onClick={()=>{setEdit(p);setShowForm(true);}} className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center"><I n="edit" s={14} c="#2563eb"/></button>
+<button onClick={()=>setConf(p)} className="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center"><I n="trash" s={14} c="#dc2626"/></button>
+</div>
+</div>);
+})}
+{showForm&&<PtForm init={edit} meds={medicines} onSave={save} onClose={()=>{setShowForm(false);setEdit(null);}}/>}
+{att&&<AttModal pt={att} onSave={async p=>{await onUpdate(getCol(p),p.id,p);setAtt({...att,...p});showToast('Attendance marked ✓');}} onClose={()=>setAtt(null)}/>}
+{conf&&<Confirm msg={`Delete ${conf.name}?`} onYes={async()=>{await onDelete(getCol(conf),conf.id);setConf(null);showToast('Deleted');}} onNo={()=>setConf(null)}/>}
+</div>
+);
+};
+
+// ─── EXPENSE FORM ─────────────────────────────────────
+const ExpForm=({init,onSave,onClose})=>{
+const [f,setF]=useState(init||{category:'Clinic',amount:0,description:'',date:new Date().toISOString().split('T')[0],parts:[]});
+const [pd,setPd]=useState('');const [pa,setPa]=useState('');
+const set=(k,v)=>setF(p=>({...p,[k]:v}));
+const addPart=()=>{if(!pd||!pa)return;set('parts',[...(f.parts||[]),{desc:pd,amount:+pa}]);setPd('');setPa('');};
+const remPart=i=>set('parts',f.parts.filter((_,j)=>j!==i));
+const pt=(f.parts||[]).reduce((s,p)=>s+p.amount,0);
+return(
+<div className="modal-bg open"><div className="modal">
+<div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold text-gray-800">{init?.id?'✏️ Edit Expense':'➕ New Expense'}</h3><button onClick={onClose} className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center"><I n="x" s={15} c="#be185d"/></button></div>
+<div className="space-y-3">
+<div><label className="lbl">Category</label>
+<div className="grid grid-cols-2 gap-2">{[{k:'Clinic',i:'briefcase'},{k:'Home',i:'home'},{k:'Petrol',i:'car'},{k:'Other',i:'clipboard'}].map(c=><button key={c.k} type="button" onClick={()=>set('category',c.k)} className={`py-2.5 rounded-xl text-xs font-semibold border-2 flex items-center justify-center gap-1.5 transition-all ${f.category===c.k?'border-rose-600 bg-rose-50 text-rose-700':'border-rose-100 text-gray-400'}`}><I n={c.i} s={13} c={f.category===c.k?'#be185d':'#9ca3af'}/>{c.k}</button>)}</div>
+</div>
+<div className="grid grid-cols-2 gap-2"><div><label className="lbl">Total Amount *</label><input type="number" className="inp" value={f.amount||''} onChange={e=>set('amount',+e.target.value)} placeholder="Rs."/></div><div><label className="lbl">Date *</label><input type="date" className="inp" value={f.date} onChange={e=>set('date',e.target.value)}/></div></div>
+<div><label className="lbl">Description *</label><input className="inp" value={f.description} onChange={e=>set('description',e.target.value)} placeholder="What was this for?"/></div>
+<div>
+<label className="lbl">Split Into Parts (Optional)</label>
+{(f.parts||[]).map((p,i)=><div key={i} className="flex items-center gap-2 mb-1.5 bg-rose-50 rounded-lg px-3 py-2"><span className="flex-1 text-xs font-medium text-gray-700">{p.desc}</span><span className="text-xs font-bold text-rose-700">Rs.{p.amount.toLocaleString()}</span><button onClick={()=>remPart(i)} className="text-red-400 ml-1"><I n="x" s={12} c="#f87171"/></button></div>)}
+<div className="flex gap-2"><input className="inp flex-1 text-xs" value={pd} onChange={e=>setPd(e.target.value)} placeholder="Part name (e.g. Bijli)"/><input type="number" className="inp text-xs" style={{width:'80px'}} value={pa} onChange={e=>setPa(e.target.value)} placeholder="Rs."/><button onClick={addPart} className="px-3 py-2 rounded-xl text-white text-xs font-bold gh">+</button></div>
+{pt>0&&<div className={`text-xs mt-1.5 font-semibold ${Math.abs(pt-f.amount)<1?'text-green-600':'text-amber-600'}`}>Parts: Rs.{pt.toLocaleString()} {Math.abs(pt-f.amount)<1?'✓':'(diff: Rs.'+(f.amount-pt)+')'}</div>}
+</div>
+</div>
+<div className="flex gap-3 mt-4"><button onClick={onClose} className="flex-1 py-3 rounded-xl border-2 border-rose-200 text-rose-700 font-semibold text-sm">Cancel</button><button onClick={()=>onSave(f)} className="flex-1 btn-p">Save</button></div>
+</div></div>
+);
+};
+
+// ─── EXPENSES PAGE ────────────────────────────────────
+const ExpPage=({expenses,onAdd,onUpdate,onDelete,showToast})=>{
+const [filt,setFilt]=useState('All');
+const [month,setMonth]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;});
+const [showForm,setShowForm]=useState(false);const [edit,setEdit]=useState(null);const [conf,setConf]=useState(null);
+const filtered=expenses.filter(e=>(!month||e.date?.startsWith(month))&&(filt==='All'||e.category===filt)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const total=filtered.reduce((s,e)=>s+e.amount,0);
+const catC={'Clinic':'#1d4ed8','Home':'#16a34a','Petrol':'#a16207','Other':'#7e22ce'};
+const catI={'Clinic':'briefcase','Home':'home','Petrol':'car','Other':'clipboard'};
+const save=async f=>{
+if(!f.description||!f.amount){showToast('Fill required fields','error');return;}
+if(f.id){await onUpdate('expenses',f.id,f);showToast('Expense updated ✓');}
+else{await onAdd('expenses',f);showToast('Expense saved ✓');}
+setShowForm(false);setEdit(null);
+};
+return(
+<div className="content fade-in px-4 pt-4">
+<div className="flex items-center justify-between mb-4">
+<div><div className="text-xs text-rose-400 font-medium uppercase tracking-wide">This Month</div><div className="text-2xl font-bold text-gray-800">Rs.{total.toLocaleString()}</div></div>
+<button onClick={()=>{setEdit(null);setShowForm(true);}} className="w-11 h-11 rounded-xl gh flex items-center justify-center"><I n="plus" s={20} c="white"/></button>
+</div>
+<div className="mb-3"><MonthSel val={month} onChange={setMonth}/></div>
+<div className="flex gap-1.5 overflow-x-auto pb-1 mb-3" style={{scrollbarWidth:'none'}}>
+{['All','Clinic','Home','Petrol','Other'].map(f=><button key={f} onClick={()=>setFilt(f)} className={`flex-none px-3 py-1.5 rounded-full text-xs font-semibold border ${filt===f?'bg-rose-700 text-white border-rose-700':'bg-white text-gray-500 border-rose-100'}`}>{f}</button>)}
+</div>
+{filtered.length===0?<div className="text-center py-12"><div className="text-4xl mb-3">💸</div><div className="text-gray-400 text-sm">No expenses found</div></div>:
+filtered.map(e=>(
+<div key={e.id} className="card mb-3">
+<div className="flex items-start gap-3">
+<div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:`${catC[e.category]||'#7e22ce'}18`}}><I n={catI[e.category]||'clipboard'} s={18} c={catC[e.category]||'#7e22ce'}/></div>
+<div className="flex-1 min-w-0">
+<div className="font-semibold text-gray-800 text-sm">{e.description}</div>
+<div className="text-xs text-gray-400 mt-0.5">{e.date} · <span className="font-medium" style={{color:catC[e.category]||'#7e22ce'}}>{e.category}</span></div>
+{e.parts?.length>0&&<div className="flex flex-wrap gap-1 mt-1.5">{e.parts.map((p,i)=><span key={i} className="chip bg-gray-100 text-gray-600 text-xs">{p.desc}: Rs.{p.amount.toLocaleString()}</span>)}</div>}
+</div>
+<div className="flex flex-col items-end gap-2 flex-shrink-0">
+<div className="text-sm font-bold text-red-600">Rs.{e.amount.toLocaleString()}</div>
+<div className="flex gap-1"><button onClick={()=>{setEdit(e);setShowForm(true);}} className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center"><I n="edit" s={13} c="#2563eb"/></button><button onClick={()=>setConf(e)} className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center"><I n="trash" s={13} c="#dc2626"/></button></div>
+</div>
+</div>
+</div>
+))}
+{showForm&&<ExpForm init={edit} onSave={save} onClose={()=>{setShowForm(false);setEdit(null);}}/>}
+{conf&&<Confirm msg={`Delete "${conf.description}"?`} onYes={async()=>{await onDelete('expenses',conf.id);setConf(null);showToast('Deleted');}} onNo={()=>setConf(null)}/>}
+</div>
+);
+};
+
+// ─── MEDICINES PAGE ───────────────────────────────────
+const MedPage=({medicines,mrVisits,onAdd,onUpdate,onDelete,showToast})=>{
+const [tab,setTab]=useState('med');
+const [search,setSearch]=useState('');const [showForm,setShowForm]=useState(false);const [edit,setEdit]=useState(null);const [conf,setConf]=useState(null);
+const [mrForm,setMrForm]=useState(null);const [mrSearch,setMrSearch]=useState('');const [mrMonth,setMrMonth]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;});
+const filtMed=medicines.filter(m=>!search||m.name?.toLowerCase().includes(search.toLowerCase())||m.company?.toLowerCase().includes(search.toLowerCase()));
+const filtMR=mrVisits.filter(r=>(!mrSearch||(r.repName||'').toLowerCase().includes(mrSearch.toLowerCase())||(r.company||'').toLowerCase().includes(mrSearch.toLowerCase()))&&(!mrMonth||r.date?.startsWith(mrMonth))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const compStats={};mrVisits.forEach(r=>{const c=r.company||'?';if(!compStats[c])compStats[c]={total:0,month:0};compStats[c].total++;if(r.date?.startsWith(new Date().toISOString().slice(0,7)))compStats[c].month++;});
+const saveMed=async f=>{if(!f.name){showToast('Name required','error');return;}if(f.id){await onUpdate('medicines',f.id,f);showToast('Updated ✓');}else{await onAdd('medicines',f);showToast('Saved ✓');}setShowForm(false);setEdit(null);};
+const saveMR=async f=>{if(!f.repName||!f.company){showToast('Rep & company required','error');return;}if(f.id){await onUpdate('mrVisits',f.id,f);showToast('Updated ✓');}else{await onAdd('mrVisits',f);showToast('Saved ✓');}setMrForm(null);};
+
+const MedForm=({init,onSave,onClose})=>{const [f,setF]=useState(init||{name:'',company:'',mrName:'',dosage:'',indications:'',notes:''});const set=(k,v)=>setF(p=>({...p,[k]:v}));return(<div className="modal-bg open"><div className="modal"><div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold text-gray-800">{init?.id?'✏️ Edit':'➕ Medicine'}</h3><button onClick={onClose} className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center"><I n="x" s={15} c="#be185d"/></button></div><div className="space-y-3"><div><label className="lbl">Name *</label><input className="inp" value={f.name} onChange={e=>set('name',e.target.value)} placeholder="e.g. Brufen 400mg"/></div><div className="grid grid-cols-2 gap-2"><div><label className="lbl">Company</label><input className="inp" value={f.company} onChange={e=>set('company',e.target.value)} placeholder="Company"/></div><div><label className="lbl">MR Name</label><input className="inp" value={f.mrName} onChange={e=>set('mrName',e.target.value)} placeholder="Rep name"/></div></div><div><label className="lbl">Dosage</label><input className="inp" value={f.dosage} onChange={e=>set('dosage',e.target.value)} placeholder="e.g. 1 tab twice daily"/></div><div><label className="lbl">Indications</label><textarea className="inp" rows={2} value={f.indications} onChange={e=>set('indications',e.target.value)} placeholder="When to use..."/></div><div><label className="lbl">Notes</label><textarea className="inp" rows={2} value={f.notes} onChange={e=>set('notes',e.target.value)} placeholder="Notes..."/></div></div><div className="flex gap-3 mt-4"><button onClick={onClose} className="flex-1 py-3 rounded-xl border-2 border-rose-200 text-rose-700 font-semibold text-sm">Cancel</button><button onClick={()=>onSave(f)} className="flex-1 btn-p">Save</button></div></div></div>);};
+
+const MRFormComp=({init,onSave,onClose})=>{const [f,setF]=useState(init||{repName:'',company:'',phone:'',date:new Date().toISOString().split('T')[0],medicines:'',indications:'',notes:''});const set=(k,v)=>setF(p=>({...p,[k]:v}));return(<div className="modal-bg open"><div className="modal" style={{maxHeight:'85vh',overflowY:'auto'}}><div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold text-gray-800">{init?.id?'✏️ Edit MR':'➕ MR Visit'}</h3><button onClick={onClose} className="w-8 h-8 rounded-full bg-rose-50 flex items-center justify-center"><I n="x" s={15} c="#be185d"/></button></div><div className="space-y-3"><div className="grid grid-cols-2 gap-2"><div><label className="lbl">Rep Name *</label><input className="inp" value={f.repName} onChange={e=>set('repName',e.target.value)} placeholder="Rep ka naam"/></div><div><label className="lbl">Company *</label><input className="inp" value={f.company} onChange={e=>set('company',e.target.value)} placeholder="Company"/></div></div><div className="grid grid-cols-2 gap-2"><div><label className="lbl">Phone</label><input className="inp" value={f.phone} onChange={e=>set('phone',e.target.value)} placeholder="03xx"/></div><div><label className="lbl">Date</label><input type="date" className="inp" value={f.date} onChange={e=>set('date',e.target.value)}/></div></div><div><label className="lbl">Medicines</label><textarea className="inp" rows={2} value={f.medicines} onChange={e=>set('medicines',e.target.value)} placeholder="Medicines discussed..."/></div><div><label className="lbl">Recommended For</label><textarea className="inp" rows={2} value={f.indications} onChange={e=>set('indications',e.target.value)} placeholder="Conditions..."/></div><div><label className="lbl">Notes</label><textarea className="inp" rows={2} value={f.notes} onChange={e=>set('notes',e.target.value)} placeholder="Next visit, info..."/></div></div><div className="flex gap-3 mt-4"><button onClick={onClose} className="flex-1 py-3 rounded-xl border-2 border-rose-200 text-rose-700 font-semibold text-sm">Cancel</button><button onClick={()=>onSave(f)} className="flex-1 btn-p">Save</button></div></div></div>);};
+
+return(
+<div className="content fade-in px-4 pt-4">
+<div className="flex bg-rose-50 rounded-2xl p-1 mb-4"><button onClick={()=>setTab('med')} className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${tab==='med'?'bg-white text-rose-700 shadow-sm':'text-gray-400'}`}>💊 Medicines</button><button onClick={()=>setTab('mr')} className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${tab==='mr'?'bg-white text-rose-700 shadow-sm':'text-gray-400'}`}>👔 MR Visits</button></div>
+{tab==='med'?(
+<>
+<div className="flex gap-2 mb-3"><div className="flex-1 relative"><I n="search" s={15} c="#9d174d" cls="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/><input className="inp pl-9" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search medicines..."/></div><button onClick={()=>{setEdit(null);setShowForm(true);}} className="w-11 h-11 rounded-xl gh flex items-center justify-center flex-shrink-0"><I n="plus" s={20} c="white"/></button></div>
+<div className="text-xs text-rose-400 font-medium mb-3">{filtMed.length} medicines</div>
+{filtMed.length===0?<div className="text-center py-12"><div className="text-4xl mb-3">💊</div><div className="text-gray-400 text-sm">No medicines yet</div></div>:filtMed.map(m=>(
+<div key={m.id} className="card mb-3"><div className="flex gap-3"><div className="w-10 h-10 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0"><I n="pill" s={18} c="#7c3aed"/></div><div className="flex-1 min-w-0"><div className="font-bold text-gray-800 text-sm">{m.name}</div><div className="text-xs text-gray-400 mt-0.5">{m.company||'—'}{m.mrName&&` · MR: ${m.mrName}`}</div>{m.dosage&&<div className="text-xs text-purple-600 mt-1">📋 {m.dosage}</div>}{m.indications&&<div className="text-xs text-gray-500 mt-0.5 line-clamp-2">🔍 {m.indications}</div>}</div><div className="flex gap-1 flex-shrink-0"><button onClick={()=>{setEdit(m);setShowForm(true);}} className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center"><I n="edit" s={13} c="#2563eb"/></button><button onClick={()=>setConf({...m,_col:'medicines'})} className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center"><I n="trash" s={13} c="#dc2626"/></button></div></div></div>
+))}
+{showForm&&<MedForm init={edit} onSave={saveMed} onClose={()=>{setShowForm(false);setEdit(null);}}/>}
+</>
+):(
+<>
+<div className="flex gap-2 mb-3"><div className="flex-1 relative"><I n="search" s={15} c="#9d174d" cls="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/><input className="inp pl-9" value={mrSearch} onChange={e=>setMrSearch(e.target.value)} placeholder="Search rep / company..."/></div><button onClick={()=>setMrForm({_new:true})} className="w-11 h-11 rounded-xl gh flex items-center justify-center flex-shrink-0"><I n="plus" s={20} c="white"/></button></div>
+<div className="mb-3"><MonthSel val={mrMonth} onChange={setMrMonth}/></div>
+{Object.keys(compStats).length>0&&<div className="card mb-4"><div className="text-xs font-bold text-rose-700 mb-3 flex items-center gap-1"><I n="activity" s={13} c="#be185d"/>Company Stats</div>{Object.entries(compStats).sort((a,b)=>b[1].total-a[1].total).map(([co,st])=><div key={co} className="flex items-center justify-between py-1.5 border-b border-rose-50 last:border-0"><span className="text-sm font-medium text-gray-700">{co}</span><div className="flex gap-1.5"><span className="chip bg-rose-100 text-rose-700 text-xs">Total: {st.total}</span><span className="chip bg-blue-100 text-blue-700 text-xs">Month: {st.month}</span></div></div>)}</div>}
+{filtMR.length===0?<div className="text-center py-12"><div className="text-4xl mb-3">👔</div><div className="text-gray-400 text-sm">No MR visits yet</div></div>:filtMR.map(r=>(
+<div key={r.id} className="card mb-3" style={{borderLeft:'3px solid #f59e0b'}}><div className="flex items-start justify-between"><div className="flex-1 min-w-0"><div className="font-bold text-gray-800 text-sm">{r.repName}</div><div className="text-xs font-semibold text-amber-600 mt-0.5">{r.company}</div><div className="text-xs text-gray-400 mt-0.5">{r.date}{r.phone&&` · ${r.phone}`}</div>{r.medicines&&<div className="text-xs text-gray-600 mt-1">💊 {r.medicines}</div>}{r.indications&&<div className="text-xs text-gray-500 mt-0.5">📋 {r.indications}</div>}{r.notes&&<div className="text-xs text-gray-400 mt-0.5">📝 {r.notes}</div>}</div><div className="flex gap-1 ml-2 flex-shrink-0"><button onClick={()=>setMrForm(r)} className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center"><I n="edit" s={13} c="#2563eb"/></button><button onClick={()=>setConf({...r,_col:'mrVisits'})} className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center"><I n="trash" s={13} c="#dc2626"/></button></div></div></div>
+))}
+{mrForm!==null&&<MRFormComp init={mrForm._new?undefined:mrForm} onSave={saveMR} onClose={()=>setMrForm(null)}/>}
+</>
+)}
+{conf&&<Confirm msg={`Delete "${conf.name||conf.repName}"?`} onYes={async()=>{await onDelete(conf._col||'medicines',conf.id);setConf(null);showToast('Deleted');}} onNo={()=>setConf(null)}/>}
+</div>
+);
+};
+
+// ─── BOTTOM NAV ───────────────────────────────────────
+const BotNav=({active,onChange})=>(
+<div className="nav-bar">
+<div className="flex">{[{k:'dashboard',i:'home',l:'Home'},{k:'patients',i:'users',l:'Patients'},{k:'expenses',i:'dollar',l:'Expenses'},{k:'medicines',i:'pill',l:'Medicines'}].map(t=>(
+<button key={t.k} onClick={()=>onChange(t.k)} className={`flex-1 py-2.5 flex flex-col items-center gap-0.5 transition-all ${active===t.k?'text-rose-700':'text-gray-400'}`}>
+<div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${active===t.k?'gh shadow-sm':''}`}><I n={t.i} s={16} c={active===t.k?'white':'currentColor'}/></div>
+<span className="text-xs font-semibold">{t.l}</span>
+</button>
+))}</div>
+</div>
+);
+
+// ─── APP ROOT ─────────────────────────────────────────
+const App=()=>{
+const [user,setUser]=useState(null);
+const [loading,setLoading]=useState(true);
+const [tab,setTab]=useState('dashboard');
+const [toastState,setToastState]=useState(null);
+const [patients,setPatients]=useState([]);
+const [homeVisits,setHomeVisits]=useState([]);
+const [expenses,setExpenses]=useState([]);
+const [medicines,setMedicines]=useState([]);
+const [mrVisits,setMrVisits]=useState([]);
+const showToast=(msg,type='success')=>setToastState({msg,type});
+
+useEffect(()=>{
+if(!fbAuth){setLoading(false);return;}
+return fbAuth.onAuthStateChanged(u=>{setUser(u);setLoading(false);});
+},[]);
+
+useEffect(()=>{
+if(!user||!fbDB)return;
+const uid=user.uid;
+const cols=[{c:'patients',s:setPatients},{c:'homeVisits',s:setHomeVisits},{c:'expenses',s:setExpenses},{c:'medicines',s:setMedicines},{c:'mrVisits',s:setMrVisits}];
+const unsubs=cols.map(({c,s})=>{
+const ref=fbDB.collection('users').doc(uid).collection(c);
+const tryOrder=()=>ref.orderBy('createdAt','desc').onSnapshot(snap=>s(snap.docs.map(d=>({id:d.id,...d.data()}))),()=>ref.onSnapshot(snap=>s(snap.docs.map(d=>({id:d.id,...d.data()})))));
+return tryOrder();
+});
+return()=>unsubs.forEach(u=>typeof u==='function'&&u());
+},[user]);
+
+const colRef=c=>fbDB.collection('users').doc(user.uid).collection(c);
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+const doAdd=async(c,data)=>{const{id:_,...r}=data;await colRef(c).add({...r,createdAt:TS(),updatedAt:TS()});};
+const doUpdate=async(c,id,data)=>{const{id:_,...r}=data;await colRef(c).doc(id).set({...r,updatedAt:TS()},{merge:true});};
+const doDel=async(c,id)=>await colRef(c).doc(id).delete();
+
+if(loading)return <div className="app flex items-center justify-center min-h-screen"><div className="text-center"><div className="text-5xl mb-4" style={{animation:'pulse 1.5s infinite'}}>🌸</div><div className="text-rose-400 font-semibold text-sm">Loading...</div></div></div>;
+if(!user)return <Login/>;
+
+const cp={onAdd:doAdd,onUpdate:doUpdate,onDelete:doDel,showToast};
+const ptTitle=tab==='patients'?'Patients':tab==='expenses'?'Expenses':tab==='medicines'?'Medicines & MR':null;
+
+return(
+<div className="app">
+{toastState&&<Toast msg={toastState.msg} type={toastState.type} onClose={()=>setToastState(null)}/>}
+{ptTitle&&<div className="gh px-5 pt-12 pb-5"><h2 className="text-white text-lg font-bold">{ptTitle}</h2><p className="text-pink-200 text-xs mt-0.5">Dr. Noor E Hira Physio Care</p></div>}
+{tab==='dashboard'&&<Dashboard user={user} patients={patients} homeVisits={homeVisits} expenses={expenses} medicines={medicines} onLogout={()=>fbAuth.signOut()}/>}
+{tab==='patients'&&<PatientsPage patients={patients} homeVisits={homeVisits} medicines={medicines} {...cp}/>}
+{tab==='expenses'&&<ExpPage expenses={expenses} {...cp}/>}
+{tab==='medicines'&&<MedPage medicines={medicines} mrVisits={mrVisits} {...cp}/>}
+<BotNav active={tab} onChange={setTab}/>
+</div>
+);
+};
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
